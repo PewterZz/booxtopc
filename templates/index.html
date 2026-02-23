@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Tab X → PC</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      background: #000;
+      overflow: hidden;
+    }
+    img#screen {
+      display: block;
+      width: 100%; height: 100%;
+      object-fit: contain;
+    }
+    #badge {
+      position: fixed; bottom: 10px; right: 10px;
+      background: rgba(0,0,0,.65);
+      color: #0f0;
+      font: 12px monospace;
+      padding: 3px 8px;
+      border-radius: 4px;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <img id="screen" src="/stream" alt="">
+  <div id="badge">Tab X → PC</div>
+</body>
+</html>

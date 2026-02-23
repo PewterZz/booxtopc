@@ -1,0 +1,4 @@
+flask>=2.2.0
+flask-sock>=0.7.0
+mss>=9.0.0
+Pillow>=10.0.0
