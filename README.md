@@ -1,6 +1,6 @@
-# Boox Tab X → PC Graphics Tablet
+# Boox → PC Graphics Tablet
 
-Turns your Boox Tab X into a graphics tablet for your PC over USB.
+Turns your Boox Tab X (or any Boox/Tablet+Stylus) into a graphics tablet for your PC over USB.
 
 ## How it works
 
