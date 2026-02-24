@@ -92,22 +92,51 @@ _EV_RE = re.compile(r'EV_(\w+)\s+(\w+)\s+(\S+)')
 _button_lock = threading.Lock()
 _left_down   = False
 
+# ── Exponential moving average smoother ───────────────────────────────────────
+# SMOOTH_FACTOR controls the trade-off between smoothness and responsiveness.
+#   1.0 = raw (no smoothing)     0.0 = never moves (maximum lag)
+#   0.5 = balanced               0.2 = very smooth, slightly sluggish
+SMOOTH_FACTOR = 0.4
+
+_sx = 0.0   # smoothed X (normalised 0–1)
+_sy = 0.0   # smoothed Y (normalised 0–1)
+_smoother_ready = False
+
 class _State:
-    x            = 0
-    y            = 0
-    pressure     = 0
-    touching     = False
-    has_pos      = False   # True once we've received at least one ABS_X/Y pair
+    x        = 0
+    y        = 0
+    pressure = 0
+    touching = False
+    has_pos  = False
 
 _st = _State()
 
 def _move_to_current():
-    """Inject a mouse move to the current stylus position."""
+    """EMA-smooth the current raw position and inject a mouse move."""
+    global _sx, _sy, _smoother_ready
     if not _st.has_pos:
         return
-    x_norm = max(0.0, min(1.0, _st.x / WACOM_X_MAX))
-    y_norm = max(0.0, min(1.0, _st.y / WACOM_Y_MAX))
-    mouse_move(x_norm, y_norm)
+    rx = _st.x / WACOM_X_MAX
+    ry = _st.y / WACOM_Y_MAX
+    if not _smoother_ready:
+        # First sample — seed the smoother so there's no initial jump
+        _sx, _sy = rx, ry
+        _smoother_ready = True
+    else:
+        _sx = SMOOTH_FACTOR * rx + (1.0 - SMOOTH_FACTOR) * _sx
+        _sy = SMOOTH_FACTOR * ry + (1.0 - SMOOTH_FACTOR) * _sy
+    mouse_move(max(0.0, min(1.0, _sx)), max(0.0, min(1.0, _sy)))
+
+def _snap_to_current():
+    """Bypass smoothing and jump straight to the raw position.
+    Called on pen-down so the click lands exactly where the stylus is."""
+    global _sx, _sy, _smoother_ready
+    if not _st.has_pos:
+        return
+    _sx = _st.x / WACOM_X_MAX
+    _sy = _st.y / WACOM_Y_MAX
+    _smoother_ready = True
+    mouse_move(max(0.0, min(1.0, _sx)), max(0.0, min(1.0, _sy)))
 
 def _process(ev_type, code, raw):
     """Handle one parsed input event."""
@@ -133,8 +162,8 @@ def _process(ev_type, code, raw):
             was = _st.touching
             _st.touching = down
             if down and not was:
-                # Move to the stylus position before clicking
-                _move_to_current()
+                # Snap (no smoothing) so the click lands exactly on the stylus
+                _snap_to_current()
                 with _button_lock:
                     mouse_down()
                     _left_down = True
@@ -145,13 +174,10 @@ def _process(ev_type, code, raw):
                         _left_down = False
 
         elif code == 'BTN_STYLUS':
-            # Barrel button 1 → right-click while held
             if down:  mouse_down(right=True)
             else:     mouse_up(right=True)
 
     elif ev_type == 'SYN' and code == 'SYN_REPORT':
-        # Move the cursor on every sync event — no pen_in_range guard needed
-        # because this device (onyx_emp_Wacom) doesn't send BTN_TOOL_PEN (0x140)
         _move_to_current()
 
 def _input_loop(adb_path):
